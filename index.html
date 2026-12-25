@@ -1,0 +1,1456 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" id="tc" content="#f4f6f8">
+<title>Табель</title>
+<script>
+try{var t=localStorage.getItem('tabel_theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}
+window.__bar=function(){try{var t=localStorage.getItem('tabel_theme');var d=t==='dark'||(t!=='light'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);document.getElementById('tc').setAttribute('content',d?'#0e1419':'#f4f6f8')}catch(e){}};
+window.__bar();
+try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',window.__bar)}catch(e){}
+</script>
+<style>
+:root{color-scheme:light dark;--bg:#f4f6f8;--card:#fff;--text:#14202b;--muted:#64748b;--line:#e2e8f0;--in:#0f9d58;--out:#e8710a;--accent:#0f766e;--accent-text:#0f766e;--accent-soft:rgba(15,118,110,.14)}
+:root[data-theme="light"]{color-scheme:light}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0e1419;--card:#18212a;--text:#e8eef3;--muted:#8fa1b0;--line:#2a3640;--accent-text:#2dd4bf;--accent-soft:rgba(45,212,191,.16)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]):not([data-theme="dark"]){--bg:#0e1419;--card:#18212a;--text:#e8eef3;--muted:#8fa1b0;--line:#2a3640;--accent-text:#2dd4bf;--accent-soft:rgba(45,212,191,.16)}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font:16px/1.4 system-ui,-apple-system,Roboto,sans-serif;background:var(--bg);color:var(--text);padding:env(safe-area-inset-top) 0 0}
+header{padding:20px 16px 8px;max-width:560px;margin:0 auto}
+h1{margin:0;font-size:26px}
+#today-label{color:var(--muted);text-transform:capitalize}
+#today-line{margin-top:2px;font-size:14px}
+main{padding:8px 16px 16px;max-width:560px;margin:0 auto}
+.screen{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+.soon b{font-size:17px}
+.soon p{margin:6px 0 0;color:var(--muted);font-size:14px}
+.card{background:var(--card);border-radius:16px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+button{font-family:inherit}
+
+/* кнопки отметки */
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.big{border:0;border-radius:14px;padding:22px 8px;font-size:22px;font-weight:700;color:#fff;display:flex;flex-direction:column;align-items:center;gap:4px}
+.big small{font-size:12px;font-weight:400;opacity:.9}
+.big.in{background:var(--in)}
+.big.out{background:var(--out)}
+.big:active{transform:scale(.98)}
+.links{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;margin-top:6px}
+.link{background:none;border:0;color:var(--muted);font-size:13px;text-decoration:underline;padding:7px 4px}
+
+/* статистика */
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.stat{background:var(--card);border-radius:14px;padding:12px;text-align:center}
+.stat b{display:block;font-size:22px}
+.stat span{color:var(--muted);font-size:13px}
+
+/* календарь */
+.calhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.calhead button{background:var(--bg);border:0;color:var(--text);width:42px;height:42px;border-radius:12px;font-size:22px}
+#cal-title{flex:1;min-width:0;white-space:nowrap;text-align:center;font-size:18px;font-weight:600;background:none;border:0;color:var(--text);padding:8px 4px}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.wd{text-align:center;font-size:12px;color:var(--muted);padding:4px 0}
+.cell{height:48px;border:0;border-radius:10px;background:transparent;color:var(--text);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:15px;padding:0}
+.cell.blank{pointer-events:none;visibility:hidden}
+.cell.today{box-shadow:inset 0 0 0 2px var(--accent)}
+.cell.one{background:rgba(250,204,21,.45)}
+.cell.both{background:rgba(34,197,94,.45)}
+.cell.off{background:rgba(249,115,22,.5)}
+.cell.sel{outline:2px solid var(--text);outline-offset:1px;font-weight:700}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--muted);margin-top:8px}
+.sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.sw.one{background:rgba(250,204,21,.8)}
+.sw.both{background:rgba(34,197,94,.8)}
+.sw.off{background:rgba(249,115,22,.85)}
+.dayinfo{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);margin-bottom:10px}
+.dayinfo[hidden]{display:none}
+.dayinfo .late{color:#d93025;font-weight:600}
+.dayinfo .warn{color:#b45309}
+.offrow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.offrow[hidden]{display:none}
+.offrow button{border:0;border-radius:10px;padding:12px 8px;font-size:14px;font-weight:600;color:var(--text)}
+.offrow #day-off{background:rgba(249,115,22,.5)}
+.offrow #day-manual{background:var(--bg)}
+.mark.offcard{grid-column:1/-1;text-align:center}
+.mark.offcard b{color:#c2410c}
+.autotag{font-size:11px;color:#b45309;font-weight:600}
+
+/* день */
+.dayhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;font-weight:600;text-transform:capitalize}
+.badge{background:var(--accent);color:#fff;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:500;text-transform:none;white-space:nowrap}
+.addrow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.addrow button{background:var(--bg);border:0;color:var(--text);border-radius:10px;padding:10px;font-size:14px}
+.marks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.mark{border:1px solid var(--line);border-radius:12px;padding:8px;min-width:0}
+.mhead{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.mhead b.in{color:var(--in)}
+.mhead b.out{color:var(--out)}
+.time{font-size:20px;font-weight:600}
+.photo{display:block;width:100%;height:150px;object-fit:cover;border-radius:8px;background:var(--line)}
+.noimg{display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--muted)}
+.mact{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+.mact button{background:var(--bg);border:0;color:var(--text);border-radius:8px;padding:8px 4px;font-size:13px}
+.mact button.del{color:#d93025}
+.dayclear{display:block;width:100%;margin-top:12px;background:var(--bg);border:0;border-radius:10px;padding:12px;font-size:14px;color:#d93025}
+.dayclear[hidden]{display:none}
+.mact button.acc{color:var(--accent);font-weight:600}
+.mact button.wide{grid-column:1/-1}
+.empty{color:var(--muted);text-align:center;padding:14px 4px;font-size:14px;grid-column:1/-1}
+
+/* нижнее меню */
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tabbar-in{display:flex;max-width:560px;margin:0 auto}
+.tab{flex:1;min-width:0;border:0;background:none;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px 7px;font-size:12px}
+.tab .ico{width:56px;height:28px;border-radius:14px;display:flex;align-items:center;justify-content:center}
+.tab svg{width:26px;height:26px}
+.tab.active{color:var(--accent-text);font-weight:600}
+.tab.active .ico{background:var(--accent-soft)}
+
+/* окна */
+.overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:11;padding:24px}
+.overlay[hidden]{display:none}
+.box{background:var(--card);border-radius:16px;padding:20px;width:100%;max-width:340px}
+.box h3{margin:0 0 12px;font-size:18px}
+.box label{display:block;font-size:13px;color:var(--muted);margin-bottom:10px}
+.box input,.box select{display:block;width:100%;margin-top:4px;padding:11px;font-size:16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);font-family:inherit}
+.box .wlabel{font-size:13px;color:var(--muted)}
+.wheels{position:relative;display:flex;gap:8px;align-items:center;height:200px;margin:4px 0 6px}
+.wheels::before{content:'';position:absolute;left:0;right:0;top:80px;height:40px;border-radius:10px;background:var(--accent-soft);pointer-events:none}
+.wheel{flex:1;height:200px;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;padding:80px 0;overscroll-behavior:contain}
+.wheel::-webkit-scrollbar{display:none}
+.wheel div{height:40px;line-height:40px;text-align:center;font-size:20px;color:var(--muted);scroll-snap-align:center;position:relative}
+.wheel div.sel{color:var(--text);font-weight:700;font-size:24px}
+.wcolon{font-size:24px;font-weight:700;position:relative}
+.box .row{display:flex;gap:10px;margin-top:14px}
+.box .row button{flex:1;padding:12px;border-radius:10px;border:0;font-size:16px;background:var(--line);color:var(--text)}
+.box .row button.primary{background:var(--accent);color:#fff}
+.box .row button.danger{background:#d93025;color:#fff}
+.box .killbtn{display:block;margin:12px auto 0;background:none;border:0;color:#d93025;font-size:14px;padding:6px}
+#viewer{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;z-index:10}
+#viewer[hidden]{display:none}
+#viewer img{max-width:100%;max-height:calc(100% - 90px)}
+#viewer .vbar{position:absolute;left:0;right:0;bottom:0;display:flex;gap:10px;padding:14px 16px calc(14px + env(safe-area-inset-bottom));justify-content:center}
+#viewer .vbar button{flex:1;max-width:180px;border:0;border-radius:12px;padding:14px 8px;font-size:16px;font-weight:600;background:#fff;color:#14202b}
+#viewer .vbar button#v-save{background:var(--accent);color:#fff}
+/* настройки */
+.sh{font-weight:600;margin-bottom:10px}
+.seg{display:flex;gap:4px;background:var(--bg);border-radius:12px;padding:4px}
+.seg button{flex:1;min-width:0;border:0;background:none;color:var(--muted);border-radius:9px;padding:10px 4px;font-size:14px}
+.seg button.on{background:var(--card);color:var(--accent-text);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.hint{margin:8px 0 0;color:var(--muted);font-size:13px}
+.hint.wip{color:#b45309}
+.wheels[hidden]{display:none}
+#e-time{font-size:28px;font-weight:600;text-align:center}
+#rec-v{display:block;width:100%;aspect-ratio:3/4;object-fit:cover;background:#000;border-radius:12px}
+#rec-t{text-align:center;font-size:15px;font-weight:600;margin-top:10px}
+video.photo{background:#000}
+#toast{position:fixed;left:50%;width:max-content;bottom:calc(80px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:12;max-width:90%;text-align:center}
+#toast.show{opacity:1}
+.shsel{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.shsel[hidden]{display:none}
+.shsel select{flex:1;min-width:0}
+.shsel select,.shrow input{font:inherit;color:inherit;background:transparent;border:1px solid rgba(128,128,128,.4);border-radius:10px;padding:8px}
+.shsel option{color:#000}
+.shrow{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:14px}
+.shrow .nm{grid-column:1/-1;min-width:0}
+.shrow input{min-width:0}
+.shrow button.tm{font:inherit;font-size:20px;font-weight:600;color:inherit;background:transparent;border:1px solid rgba(128,128,128,.4);border-radius:10px;padding:8px}
+.payhead{display:flex;align-items:center;justify-content:space-between;text-align:center}
+.payhead button{font-size:26px;border:0;background:transparent;color:inherit;padding:6px 14px}
+.paysum{text-align:center;margin:14px 0}
+.paysum b{font-size:34px}
+.payline{display:flex;justify-content:space-between;gap:8px}
+.payday{display:flex;justify-content:space-between;gap:8px;width:100%;font:inherit;color:inherit;background:transparent;border:0;border-bottom:1px solid rgba(128,128,128,.25);padding:10px 0;text-align:left}
+#salary-in{width:100%;box-sizing:border-box;font:inherit;font-size:20px;color:inherit;background:transparent;border:1px solid rgba(128,128,128,.4);border-radius:10px;padding:8px}
+.fi{width:100%;box-sizing:border-box;font:inherit;color:inherit;background:transparent;border:1px solid rgba(128,128,128,.4);border-radius:10px;padding:10px;margin-bottom:10px}
+#f-del[hidden]{display:none}
+.pdiff{width:46px;flex:none;text-align:right;font-size:13px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pdiff.late{color:#ef4444}
+.pdiff.early{color:#22a55a}
+.pday{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.pday:last-child{border-bottom:0}
+.pday>button{width:46px;flex:none;border:0;border-radius:12px;padding:8px 0;background:var(--line);color:inherit;font:inherit;line-height:1.1}
+.pday>button b{display:block;font-size:20px}
+.pday>button span{font-size:12px;opacity:.7}
+.pinfo{flex:1;min-width:0;font-size:14px;font-variant-numeric:tabular-nums}
+.pinfo span{display:block;white-space:nowrap}
+.pinfo small{display:block;width:fit-content;max-width:100%;margin-top:4px;padding:2px 8px;border-radius:99px;font-size:12px;background:rgba(217,119,6,.18);color:#d97706}
+.thumbs{display:flex;gap:6px}
+.thumbs figure{margin:0;width:50px;text-align:center}
+.shot{width:50px;height:50px;border-radius:12px;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.shot img,.shot video{width:100%;height:100%;object-fit:cover}
+.thumbs .empty .shot{box-sizing:border-box;border:1px dashed rgba(128,128,128,.5);opacity:.6}
+.thumbs figcaption{font-size:11px;opacity:.65;margin-top:3px}
+#terms{z-index:100}
+#terms .box{max-height:88vh;overflow-y:auto}
+#t-body h4{margin:12px 0 2px;font-size:15px}
+#t-body p{margin:0;font-size:14px;color:var(--muted)}
+#t-check{display:flex;gap:10px;align-items:flex-start;margin:14px 0}
+#t-check input{width:22px;height:22px;flex:none;margin:0}
+#t-go:disabled{opacity:.4}
+.offrow #day-off{grid-column:1/-1;flex:1}
+</style>
+</head>
+<body>
+<div class="screen" id="scr-home">
+<header>
+  <h1>Табель</h1>
+  <div id="today-label"></div>
+  <div id="today-line"></div>
+</header>
+
+<main>
+  <section class="card">
+    <label class="shsel"><span>График</span><select id="cur-shift" data-raw></select></label>
+    <div class="btns">
+      <button class="big in" id="btn-in">Приход<small>снять на камеру</small></button>
+      <button class="big out" id="btn-out">Уход<small>снять на камеру</small></button>
+    </div>
+  </section>
+
+  <section class="stats" id="stats"></section>
+
+  <section class="card">
+    <div class="calhead">
+      <button id="prev" aria-label="Прошлый месяц">‹</button>
+      <button id="cal-title"></button>
+      <button id="next" aria-label="Следующий месяц">›</button>
+    </div>
+    <div class="grid" id="cal-grid"></div>
+    <div class="legend">
+      <span><span class="sw one"></span>одна отметка</span>
+      <span><span class="sw both"></span>приход и уход</span>
+      <span><span class="sw off"></span>выходной</span>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="dayhead" id="day-head"></div>
+    <div class="dayinfo" id="day-info" hidden></div>
+    <label class="shsel" id="day-shift-row" hidden><span>График этого дня</span><select id="day-shift" data-raw></select></label>
+    <div class="offrow" id="off-row" hidden>
+      <button id="day-off">Выходной</button>
+    </div>
+    <div class="marks" id="day-marks"></div>
+    <div id="day-fines"></div>
+    <button class="link" id="fine-add">+ Штраф / расход</button>
+    <button id="day-del" class="dayclear" hidden>Удалить отметки за день</button>
+  </section>
+
+</main>
+</div>
+
+<div class="screen" id="scr-salary" hidden>
+  <header><h1>Зарплата</h1></header>
+  <main>
+    <div class="seg" id="pay-mode" style="margin-bottom:12px;background:var(--line)">
+      <button data-mode="pay" class="on" aria-pressed="true">Выплата</button>
+      <button data-mode="month" aria-pressed="false">Месяц</button>
+    </div>
+    <section class="card">
+      <div class="payhead">
+        <button id="pay-prev" aria-label="Предыдущая выплата">‹</button>
+        <div><span id="pay-title">Выплата</span> <b id="pay-date"></b><div class="hint" id="pay-period"></div></div>
+        <button id="pay-next" aria-label="Следующая выплата">›</button>
+      </div>
+      <div class="paysum"><b id="pay-sum"></b> <span id="pay-cur">сум</span></div>
+      <div class="payline"><span>отработано дней</span><b id="pay-days"></b></div>
+      <div id="pay-hours-box" hidden>
+        <div class="payline"><span>отработано часов</span><b id="pay-hours"></b></div>
+        <div class="payline"><span>в среднем за день</span><b id="pay-avg"></b></div>
+      </div>
+      <div class="payline"><span>Начислено</span><b id="pay-gross"></b></div>
+      <div class="payline"><span>Опоздания и ранний уход<small id="pay-cut-time" style="display:block;opacity:.6"></small></span><b id="pay-cut" style="white-space:nowrap"></b></div>
+      <div class="payline"><span>Штрафы и расходы</span><b id="pay-fines"></b></div>
+      <div id="pay-split" hidden style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)">
+        <div class="payline"><span>Выплата <span id="pay-d1"></span></span><b id="pay-s1"></b></div>
+        <div class="payline"><span>Выплата <span id="pay-d2"></span></span><b id="pay-s2"></b></div>
+      </div>
+      <p class="hint">Оклад ÷ дни в месяце × отработанные дни. Опоздания, ранний уход, штрафы и расходы вычитаются.</p>
+    </section>
+    <section class="card" id="pay-list"></section>
+    <section class="card" id="pay-fine-list"></section>
+  </main>
+</div>
+
+<div class="screen" id="scr-settings" hidden>
+  <header><h1>Настройки</h1></header>
+  <main>
+    <section class="card">
+      <div class="sh">Оклад в месяц, сум</div>
+      <input id="salary-in" inputmode="numeric" placeholder="0">
+    </section>
+
+    <section class="card">
+      <div class="sh">График работы</div>
+      <div id="shift-list"></div>
+      <button class="link" id="shift-add">+ Добавить график</button>
+      <p class="hint">Если уход раньше прихода, смена считается ночной и относится к дню начала.</p>
+      <p class="hint">Изменения действуют на новые дни. Прошлые дни сохраняют свой график.</p>
+    </section>
+
+    <section class="card">
+      <div class="sh">Тема</div>
+      <div class="seg" data-key="theme">
+        <button data-v="system">Системная</button>
+        <button data-v="light">Светлая</button>
+        <button data-v="dark">Тёмная</button>
+      </div>
+      <p class="hint">«Системная» — как в настройках телефона</p>
+    </section>
+
+    <section class="card">
+      <div class="sh">Выбор времени</div>
+      <div class="seg" data-key="timepick">
+        <button data-v="wheels">Барабаны</button>
+        <button data-v="clock">Циферблат</button>
+      </div>
+      <p class="hint">Как выбирается время в графике работы: два барабана с цифрами или круглый циферблат</p>
+    </section>
+
+    <section class="card">
+      <div class="sh">Язык</div>
+      <div class="seg" data-key="lang">
+        <button data-v="ru">RU</button>
+        <button data-v="uz">UZ</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <button class="link" id="terms-open">Пользовательское соглашение</button>
+    </section>
+
+    <section class="card soon">
+      <b>Скоро</b>
+      <p>Размер снимков и облако.</p>
+    </section>
+  </main>
+</div>
+
+<nav class="tabbar" aria-label="Разделы">
+  <div class="tabbar-in">
+    <button class="tab active" data-screen="home" aria-current="page">
+      <span class="ico"><svg viewBox="0 0 256 256" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"><rect x="32" y="52" width="192" height="170" rx="28"/><path d="M32 106 H224"/><path d="M88 30 V72"/><path d="M168 30 V72"/><path d="M90 168 L116 194 L168 140"/></g></svg></span>
+      <span>Главная</span>
+    </button>
+    <button class="tab" data-screen="salary">
+      <span class="ico"><svg viewBox="0 0 256 256" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"><path d="M45 83 L190 42 Q207 37 210 55 L215 89"/><rect x="30" y="82" width="190" height="137" rx="22"/><path d="M178 119 H224 Q236 119 236 132 V166 Q236 178 224 178 H178 Q153 178 153 149 Q153 119 178 119 Z"/><circle cx="187" cy="149" r="5" fill="currentColor" stroke="currentColor" stroke-width="8"/></g></svg></span>
+      <span>Зарплата</span>
+    </button>
+    <button class="tab" data-screen="settings">
+      <span class="ico"><svg viewBox="0 0 256 256" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"><path d="M112 30 H144 L151 49 Q161 52 169 58 L188 50 L210 72 L202 91 Q208 100 211 110 L230 118 V149 L211 156 Q208 167 202 175 L210 194 L188 216 L169 208 Q160 214 151 217 L144 236 H112 L105 217 Q95 214 87 208 L68 216 L46 194 L54 175 Q48 166 45 156 L26 149 V118 L45 110 Q48 100 54 91 L46 72 L68 50 L87 58 Q96 52 105 49 Z" transform="translate(0 -5)"/><circle cx="128" cy="128" r="34"/></g></svg></span>
+      <span>Настройки</span>
+    </button>
+  </div>
+</nav>
+
+<input type="file" id="cam" accept="image/*" capture="environment" hidden>
+
+<div id="rec" class="overlay" hidden>
+  <div class="box">
+    <video id="rec-v" autoplay muted playsinline></video>
+    <div id="rec-t"></div>
+    <div class="row">
+      <button id="rec-cancel">Отмена</button>
+      <button id="rec-go" class="primary">● Снять</button>
+    </div>
+  </div>
+</div>
+
+<div id="viewer" hidden><img alt=""><div class="vbar"><button id="v-save">Сохранить</button><button id="v-close">Закрыть</button></div></div>
+
+<div id="modal" class="overlay" hidden>
+  <div class="box">
+    <div id="modal-text"></div>
+    <div class="row">
+      <button id="no">Отмена</button>
+      <button id="yes" class="danger">Удалить</button>
+    </div>
+  </div>
+</div>
+
+<div id="shtime" class="overlay" hidden>
+  <div class="box">
+    <h3 id="st-title"></h3>
+    <div class="wheels">
+      <div class="wheel" id="s-h" aria-label="Часы"></div>
+      <span class="wcolon">:</span>
+      <div class="wheel" id="s-m" aria-label="Минуты"></div>
+    </div>
+    <div class="row">
+      <button id="st-cancel">Отмена</button>
+      <button id="st-save" class="primary">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<div id="fine" class="overlay" hidden>
+  <div class="box">
+    <h3>Штраф / расход</h3>
+    <input class="fi" id="f-sum" inputmode="numeric" placeholder="Сумма, сум">
+    <input class="fi" id="f-note" placeholder="За что" maxlength="200">
+    <button class="link" id="f-del">Удалить</button>
+    <div class="row">
+      <button id="f-cancel">Отмена</button>
+      <button id="f-save" class="primary">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<div id="terms" class="overlay" data-raw hidden>
+  <div class="box">
+    <h3 id="t-title"></h3>
+    <div id="t-body"></div>
+    <label id="t-check"><input type="checkbox" id="t-ok"> <span></span></label>
+    <div class="row"><button id="t-go" class="primary"></button></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+(function () {
+  var DB_NAME = 'tabel', STORE = 'marks';
+  // график до появления настройки: старые записи без своего графика считаются по нему
+  var LEGACY = { n: '', s: '10:00', e: '19:00' };
+  // ---------- подготовка к облаку: у записи есть uuid и rev; поле op = «не отправлено» ----------
+  function uuid() {
+    var b = crypto.getRandomValues(new Uint8Array(16));
+    b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
+    var h = Array.prototype.map.call(b, function (x) { return (x + 256).toString(16).slice(1); }).join('');
+    return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+  }
+  // вызывать при каждом изменении записи
+  function stamp(r) {
+    if (!r.uuid) r.uuid = uuid();
+    r.rev = r.rev || 0;
+    r.op = uuid();
+    r.updated_at = Date.now();
+    return r;
+  }
+  function readJSON(k, d) { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } }
+  function writeJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+  var setMeta = readJSON('tabel_settings_meta', null);
+  function touchSettings() { setMeta = stamp(setMeta || { uuid: 'settings' }); writeJSON('tabel_settings_meta', setMeta); }
+  function loadShifts() {
+    try { var a = JSON.parse(localStorage.getItem('tabel_shifts')); if (a && a.length) return a; } catch (e) {}
+    return [{ n: '№1', s: '10:00', e: '19:00' }];
+  }
+  var shifts = loadShifts(), curShift = 0;
+  var goneShifts = readJSON('tabel_shifts_deleted', []);
+  try { curShift = +localStorage.getItem('tabel_shift') || 0; } catch (e) {}
+  function saveShifts() { try { localStorage.setItem('tabel_shifts', JSON.stringify(shifts)); localStorage.setItem('tabel_shift', curShift); } catch (e) {} }
+  function copy(x) { return { n: x.n, s: x.s, e: x.e }; }
+  function cur() { return copy(shifts[curShift] || shifts[0]); }
+  // график дня хранится в самих отметках, поэтому настройки не меняют прошлое
+  function dayShift(list) {
+    var m = (list || []).filter(function (x) { return x.type !== 'off'; });
+    if (!m.length) return cur();
+    var f = m.filter(function (x) { return x.sh; })[0];
+    return copy(f ? f.sh : LEGACY);
+  }
+  function mins(t) { var p = t.split(':'); return +p[0] * 60 + +p[1]; }
+  function atTime(key, t) { var d = fromKey(key); d.setMinutes(mins(t)); return d.getTime(); }
+  // ночная смена: уход по часам раньше прихода; вся смена относится к дню её начала
+  function isNight(x) { return mins(x.e) < mins(x.s); }
+  function shiftLen(x) { return (mins(x.e) - mins(x.s) + 1440) % 1440; }
+  function shiftEnd(key, x) { var d = fromKey(key); if (isNight(x)) d.setDate(d.getDate() + 1); d.setHours(0, mins(x.e), 0, 0); return d.getTime(); }
+  function prevKey(d) { return dayKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1)); }
+  // к какому дню относится отметка: у ночной смены всё до середины перерыва между сменами — это вчера
+  function shiftDate(d, x) {
+    var border = mins(x.e) + (1440 - shiftLen(x)) / 2;
+    return isNight(x) && d.getHours() * 60 + d.getMinutes() < border ? prevKey(d) : dayKey(d);
+  }
+  // день и график для отметки «сейчас»
+  function slotFor(type, now) {
+    var y = prevKey(now), list = byDay[y] || [];
+    // уход закрывает вчерашнюю ночную смену, даже если график на «Главной» уже переключён
+    if (type === 'out' && list.some(function (m) { return m.type === 'in'; }) && shiftDate(now, dayShift(list)) === y) return { date: y, sh: dayShift(list) };
+    var sh = dayShift(byDay[dayKey(now)]), date = shiftDate(now, sh);
+    if (date !== dayKey(now) && list.some(function (m) { return m.type !== 'off'; })) sh = dayShift(list);
+    return { date: date, sh: sh };
+  }
+  function capOf(list) { return shiftLen(dayShift(list)) * 60000; }
+  function shiftText(x) { return (x.n ? x.n + ' ' : '') + x.s + '–' + x.e; }
+  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+  var $ = function (id) { return document.getElementById(id); };
+  var pad = function (n) { return String(n).padStart(2, '0'); };
+
+  var urls = [];
+  var allCache = [];
+  var byDay = {};
+  var pending = null;     // {type, day}
+  var now0 = new Date();
+  var view = new Date(now0.getFullYear(), now0.getMonth(), 1);
+  var selected = dayKey(now0);
+
+  /* ---------- хранилище (IndexedDB, только на телефоне) ---------- */
+  function openDB() {
+    return new Promise(function (res, rej) {
+      var r = indexedDB.open(DB_NAME, 1);
+      r.onupgradeneeded = function () {
+        var s = r.result.createObjectStore(STORE, { keyPath: 'id', autoIncrement: true });
+        s.createIndex('date', 'date');
+      };
+      r.onsuccess = function () { res(r.result); };
+      r.onerror = function () { rej(r.error); };
+    });
+  }
+  function run(mode, fn) {
+    return openDB().then(function (db) {
+      return new Promise(function (res, rej) {
+        var t = db.transaction(STORE, mode);
+        var rq = fn(t.objectStore(STORE));
+        t.oncomplete = function () { res(rq ? rq.result : undefined); };
+        t.onerror = function () { rej(t.error); };
+        t.onabort = function () { rej(t.error); };
+      });
+    });
+  }
+  var dbAll = function () { return run('readonly', function (s) { return s.getAll(); }); };
+  var dbAdd = function (rec) { stamp(rec); if (rec.photo) rec.photo_pending = true; return run('readwrite', function (s) { return s.add(rec); }); };
+  var dbPut = function (rec) { stamp(rec); return run('readwrite', function (s) { return s.put(rec); }); };
+  // меняет записи внутри одной транзакции; fn возвращает true, если запись надо сохранить
+  function patch(fn, id) {
+    return run('readwrite', function (s) {
+      var rq = id === undefined ? s.openCursor() : s.get(id);
+      rq.onsuccess = function () {
+        var c = rq.result;
+        if (!c) return;
+        var rec = id === undefined ? c.value : c;
+        if (fn(rec)) s.put(rec);
+        if (id === undefined) c.continue();
+      };
+    });
+  }
+  // снимок удаляется сразу, остаётся только пометка для синхронизации
+  var dbDel = function (id) {
+    return patch(function (r) { r.deleted = true; r.photo = null; delete r.photo_pending; stamp(r); return true; }, id);
+  };
+
+  if (navigator.storage && navigator.storage.persist) {
+    try { navigator.storage.persist(); } catch (e) {}
+  }
+
+  /* ---------- вспомогательные ---------- */
+  function dayKey(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function fromKey(k) { var p = k.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function fmtTime(ts) { var d = new Date(ts); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+  function fmtDay(d) {
+    if (settings.lang === 'uz') return d.getDate() + '-' + ['yanvar','fevral','mart','aprel','may','iyun','iyul','avgust','sentabr','oktabr','noyabr','dekabr'][d.getMonth()] + ', ' + ['yakshanba','dushanba','seshanba','chorshanba','payshanba','juma','shanba'][d.getDay()];
+    return d.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }); }
+  function fmtDur(ms) {
+    var m = Math.round(ms / 60000);
+    return Math.floor(m / 60) + ' ч ' + pad(m % 60) + ' м';
+  }
+  function label(type) { return type === 'in' ? 'Приход' : 'Уход'; }
+  function el(tag, cls, html) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (html !== undefined) e.innerHTML = html;
+    return e;
+  }
+  function findMark(id) {
+    for (var i = 0; i < allCache.length; i++) if (allCache[i].id === id) return allCache[i];
+    return null;
+  }
+  var toastTimer;
+  function toast(msg) {
+    var t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2300);
+  }
+  function ask(text, yesLabel, danger) {
+    return new Promise(function (res) {
+      $('modal-text').textContent = text;
+      $('yes').textContent = yesLabel || 'Удалить';
+      $('yes').className = danger === false ? 'primary' : 'danger';
+      $('modal').hidden = false;
+      $('yes').onclick = function () { $('modal').hidden = true; res(true); };
+      $('no').onclick = function () { $('modal').hidden = true; res(false); };
+    });
+  }
+  var viewMark = null;
+  function openViewer(src, m) {
+    viewMark = m;
+    $('viewer').querySelector('img').src = src;
+    $('viewer').hidden = false;
+  }
+  $('viewer').onclick = function (e) { if (e.target === this || e.target.tagName === 'IMG') $('viewer').hidden = true; };
+  $('v-close').onclick = function () { $('viewer').hidden = true; };
+  $('v-save').onclick = function () { if (viewMark) toast(saveToPhone(viewMark) ? 'Снимок сохранён в телефон' : 'Не удалось сохранить'); };
+
+  function isOff(list) { return list.some(function (m) { return m.type === 'off'; }); }
+  // фактическое время между первым приходом и последним уходом
+  function dayRaw(list) {
+    var ins = [], outs = [];
+    list.forEach(function (m) {
+      if (m.type === 'in') ins.push(m.ts);
+      else if (m.type === 'out') outs.push(m.ts);
+    });
+    if (!ins.length || !outs.length) return null;
+    var d = Math.max.apply(null, outs) - Math.min.apply(null, ins);
+    return d > 0 ? d : null;
+  }
+  // время в зарплату: не больше длины графика этого дня
+  function dayWork(list) {
+    var d = dayRaw(list);
+    return d ? Math.min(d, capOf(list)) : null;
+  }
+  // опоздание: первый приход позже начала смены (мс, 0 если не опоздал)
+  function dayLate(list, key) {
+    var ins = list.filter(function (m) { return m.type === 'in'; }).map(function (m) { return m.ts; });
+    if (!ins.length) return 0;
+    var start = atTime(key, dayShift(list).s);
+    var late = Math.min.apply(null, ins) - start;
+    return late >= 60000 ? late : 0;
+  }
+  // минуты опоздания и раннего ухода; только для дня, который идёт в зарплату
+  function dayCut(list, key) {
+    var res = { late: 0, early: 0 };
+    if (dayWork(list) == null) return res;
+    var ins = [], outs = [];
+    list.forEach(function (m) {
+      if (m.type === 'in') ins.push(m.ts);
+      else if (m.type === 'out') outs.push(m.ts);
+    });
+    var x = dayShift(list), len = shiftLen(x);
+    function minute(ts) { return new Date(ts).setSeconds(0, 0); }
+    res.late = Math.min(len, Math.max(0, Math.round((minute(Math.min.apply(null, ins)) - atTime(key, x.s)) / 60000)));
+    res.early = Math.min(len - res.late, Math.max(0, Math.round((shiftEnd(key, x) - minute(Math.max.apply(null, outs))) / 60000)));
+    return res;
+  }
+  function fmtLate(ms) {
+    var m = Math.round(ms / 60000);
+    return m < 60 ? m + ' м' : Math.floor(m / 60) + ' ч ' + pad(m % 60) + ' м';
+  }
+
+  function isVideo(b) { return !!(b && b.type && b.type.indexOf('video') === 0); }
+
+  /* ---------- файл снимка ---------- */
+  function fileName(m) {
+    var d = new Date(m.ts);
+    return 'DailyTime_' + dayKey(d) + '_' + pad(d.getHours()) + '-' + pad(d.getMinutes()) + '_' + m.type + (isVideo(m.photo) ? (m.photo.type.indexOf('mp4') >= 0 ? '.mp4' : '.webm') : '.jpg');
+  }
+  // Снимок сохраняется в телефон только по нажатию «Сохранить»
+  function saveToPhone(m) {
+    try {
+      var u = URL.createObjectURL(m.photo);
+      var a = document.createElement('a');
+      a.href = u;
+      a.download = fileName(m);
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(u); }, 10000);
+      return true;
+    } catch (e) { return false; }
+  }
+
+  /* ---------- сжатие снимка ---------- */
+  var MAXSIDE = 1280;
+  function drawScaled(src, w, h) {
+    var k = Math.min(1, MAXSIDE / Math.max(w, h));
+    var c = document.createElement('canvas');
+    c.width = Math.round(w * k);
+    c.height = Math.round(h * k);
+    c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+    return new Promise(function (res, rej) {
+      c.toBlob(function (b) { b ? res(b) : rej(new Error('blob')); }, 'image/jpeg', 0.8);
+    });
+  }
+  function shrinkViaImage(file) {
+    return new Promise(function (res, rej) {
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        URL.revokeObjectURL(url);
+        drawScaled(img, img.width, img.height).then(res, rej);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); rej(new Error('img')); };
+      img.src = url;
+    });
+  }
+  function shrink(file) {
+    if (window.createImageBitmap) {
+      return createImageBitmap(file).then(function (bmp) {
+        return drawScaled(bmp, bmp.width, bmp.height).then(function (b) { if (bmp.close) bmp.close(); return b; });
+      }).catch(function () { return shrinkViaImage(file); });
+    }
+    return shrinkViaImage(file);
+  }
+
+  /* ---------- добавление отметки ---------- */
+  // day = null → сейчас; day = 'YYYY-MM-DD' → в выбранный день, потом откроется правка времени
+  function addMark(type, file, day) {
+    var now = new Date(); // время отметки берём сразу, до обработки снимка
+    if (file) toast('Сохраняю…');
+    var p = file ? (file._ready ? Promise.resolve(file) : shrink(file)) : Promise.resolve(null);
+    return p.then(function (photo) {
+      var slot = day ? { date: day, sh: dayShift(byDay[day]) } : slotFor(type, now), sh = slot.sh;
+      // в выбранный день ставим стандартное время смены, а не текущее
+      var target = day ? new Date(type === 'in' ? atTime(day, sh.s) : shiftEnd(day, sh)) : now;
+      var rec = { type: type, ts: target.getTime(), date: slot.date, photo: photo, sh: sh };
+      return dbAdd(rec).then(function (id) {
+        rec.id = id;
+        rebuild(allCache.concat([rec]));
+        selected = rec.date;
+        view = new Date(fromKey(rec.date).getFullYear(), fromKey(rec.date).getMonth(), 1);
+        draw();
+        toast(label(type) + ' записан в ' + fmtTime(rec.ts));
+      });
+    }).catch(function () { toast('Не удалось сохранить, попробуйте ещё раз'); });
+  }
+
+  function pick(type, day, inputId) {
+    pending = { type: type, day: day };
+    var f = $(inputId);
+    f.value = '';
+    f.click();
+  }
+  function onFile() {
+    var f = this.files && this.files[0];
+    if (f && pending) {
+      var p = pending;
+      pending = null;
+      addMark(p.type, f, p.day);
+    }
+  }
+  $('cam').onchange = onFile;
+
+  /* ---------- камера (только фото) ---------- */
+  var recState = null;
+  function closeRec() {
+    if (!recState) return;
+    recState.stream.getTracks().forEach(function (t) { t.stop(); });
+    $('rec-v').srcObject = null;
+    $('rec').hidden = true;
+    recState = null;
+  }
+  function openCamera(type, day) {
+    if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) {
+      pick(type, day, 'cam');   // запасной вариант: системная камера
+      return;
+    }
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false })
+      .then(function (stream) {
+        recState = { type: type, day: day, stream: stream };
+        $('rec-v').srcObject = stream;
+        $('rec-t').textContent = 'Наведите камеру';
+        $('rec').hidden = false;
+      }).catch(function () { toast('Нет доступа к камере'); });
+  }
+  $('rec-cancel').onclick = closeRec;
+  $('rec-go').onclick = function () {
+    var st = recState;
+    if (!st) return;
+      var v = $('rec-v');
+      if (!v.videoWidth) { toast('Камера ещё не готова'); return; }
+      var k = Math.min(1, MAXSIDE / Math.max(v.videoWidth, v.videoHeight));
+      var c = document.createElement('canvas');
+      c.width = Math.round(v.videoWidth * k);
+      c.height = Math.round(v.videoHeight * k);
+      c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+      var pt = st.type, pd = st.day;
+      c.toBlob(function (b) {
+        closeRec();
+        if (!b) { toast('Не удалось сделать снимок'); return; }
+        b._ready = true;
+        addMark(pt, b, pd);
+      }, 'image/jpeg', 0.8);
+  };
+
+  $('btn-in').onclick = function () { openCamera('in', null); };
+  $('btn-out').onclick = function () { openCamera('out', null); };
+  /* ---------- барабаны выбора времени ---------- */
+  var ITEM = 40;
+  function markSel(w) {
+    var i = Math.max(0, Math.min(w.children.length - 1, Math.round(w.scrollTop / ITEM)));
+    if (w._i === i) return;
+    if (w._i !== undefined && w.children[w._i]) w.children[w._i].classList.remove('sel');
+    w.children[i].classList.add('sel');
+    w._i = i;
+  }
+  function buildWheel(id, n) {
+    var w = $(id), raf = 0;
+    for (var i = 0; i < n; i++) {
+      var d = el('div', '', pad(i));
+      d.onclick = (function (i) { return function () { w.scrollTo({ top: i * ITEM, behavior: 'smooth' }); }; })(i);
+      w.appendChild(d);
+    }
+    w.addEventListener('scroll', function () {
+      if (raf) return;
+      raf = requestAnimationFrame(function () { raf = 0; markSel(w); });
+    });
+  }
+  function setWheel(id, v) { var w = $(id); w.scrollTop = v * ITEM; markSel(w); }
+  function wheelVal(id) {
+    var w = $(id);
+    return Math.max(0, Math.min(w.children.length - 1, Math.round(w.scrollTop / ITEM)));
+  }
+  buildWheel('s-h', 24);
+  buildWheel('s-m', 60);
+
+  /* ---------- настройки ---------- */
+  var DEFAULTS = { theme: 'system', timepick: 'wheels', lang: 'ru' };
+    function lsGet(k) { try { return localStorage.getItem('tabel_' + k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem('tabel_' + k, v); } catch (e) {} }
+  var settings = {};
+  Object.keys(DEFAULTS).forEach(function (k) { settings[k] = lsGet(k) || DEFAULTS[k]; });
+  if (settings.lang !== 'uz') settings.lang = 'ru';
+
+  function applySetting(k) {
+    var v = settings[k];
+    if (k === 'theme') {
+      setTimeout(function () { if (window.__bar) window.__bar(); }, 0);
+      if (v === 'light' || v === 'dark') document.documentElement.setAttribute('data-theme', v);
+      else document.documentElement.removeAttribute('data-theme');
+    }
+    document.querySelectorAll('.seg[data-key="' + k + '"] button').forEach(function (b) {
+      var on = b.getAttribute('data-v') === v;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+  Object.keys(DEFAULTS).forEach(applySetting);
+  document.querySelectorAll('.seg button').forEach(function (b) {
+    b.onclick = function () {
+      var k = this.parentNode.getAttribute('data-key'), v = this.getAttribute('data-v');
+            settings[k] = v;
+      lsSet(k, v);
+      touchSettings();
+      applySetting(k);
+      if (k === 'lang') location.reload();
+      if (k === 'timepick') renderShifts();
+    };
+  });
+
+
+  /* ---------- зарплата ---------- */
+  var salary = 0;
+  try { salary = +localStorage.getItem('tabel_salary') || 0; } catch (e) {}
+  // номер полупериода: год*24 + месяц*2 + половина (0: 1–15, 1: 16–конец)
+  var nowP = new Date();
+  var period = nowP.getFullYear() * 24 + nowP.getMonth() * 2 + (nowP.getDate() <= 5 ? -1 : nowP.getDate() <= 20 ? 0 : 1);
+  function money(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
+  function dm(d) { return pad(d.getDate()) + '.' + pad(d.getMonth() + 1); }
+  var fines = [], fineEdit = null;
+  try { fines = JSON.parse(localStorage.getItem('tabel_fines')) || []; } catch (e) {}
+  function fineRow(f, withDate) {
+    var row = el('button', 'payday', '<span>' + (withDate ? dm(fromKey(f.date)) + ' · ' : '') + (f.note ? '<span data-raw>' + esc(f.note) + '</span>' : '<span>Без комментария</span>') + '</span><b>−' + money(f.sum) + '</b>');
+    row.onclick = function () { openFine(f); };
+    return row;
+  }
+  function renderFines() {
+    var box = $('day-fines');
+    box.innerHTML = '';
+    fines.forEach(function (f) { if (!f.deleted && f.date === selected) box.appendChild(fineRow(f)); });
+  }
+  function openFine(f) {
+    fineEdit = f;
+    $('f-sum').value = f ? money(f.sum) : '';
+    $('f-note').value = f ? f.note : '';
+    $('f-del').hidden = !f;
+    $('f-del').textContent = 'Удалить';
+    $('f-del').armed = false;
+    $('fine').hidden = false;
+  }
+  function saveFines() {
+    try { localStorage.setItem('tabel_fines', JSON.stringify(fines)); }
+    catch (e) { toast('Не удалось сохранить'); }
+    $('fine').hidden = true;
+    renderFines();
+    renderSalary();
+  }
+  $('fine-add').onclick = function () { openFine(null); };
+  $('f-cancel').onclick = function () { $('fine').hidden = true; };
+  $('f-save').onclick = function () {
+    var sum = +$('f-sum').value.replace(/\D/g, '');
+    if (!sum) { toast('Введите сумму'); return; }
+    var f = fineEdit;
+    if (!f) fines.push(f = { id: Date.now(), date: selected });
+    f.sum = sum;
+    f.note = $('f-note').value.trim();
+    stamp(f);
+    saveFines();
+  };
+  $('f-del').onclick = function () {
+    if (!this.armed) { this.armed = true; this.textContent = 'Нажмите ещё раз, чтобы удалить'; return; }
+    fineEdit.deleted = true;
+    stamp(fineEdit);
+    saveFines();
+  };
+  var payUrls = [];
+  var payMode = 'pay';
+  // расчёт одной выплаты; строки дней добавляются в box
+  function collect(p, box) {
+    var y = Math.floor(p / 24), m = Math.floor((p % 24) / 2), half = p % 2;
+    var from = new Date(y, m, half ? 16 : 1), to = half ? new Date(y, m + 1, 0) : new Date(y, m, 15);
+    var pay = half ? new Date(y, m + 1, 5) : new Date(y, m, 20);
+    var days = 0, total = 0, cutDays = 0, cutMin = 0;
+    for (var d = from.getDate(); d <= to.getDate(); d++) {
+      (function (key, date) {
+        var list = (byDay[key] || []).filter(function (x) { return x.type !== 'off'; });
+        if (!list.length) return;
+        var work = dayWork(list), note;
+        if (work != null) { days++; total += work; note = fmtDur(work); }
+        else note = list.some(function (x) { return x.type === 'in'; }) ? 'нет ухода — не считается' : 'нет прихода — не считается';
+        var cut = dayCut(list, key);
+        // доля дня: минуты ÷ длина графика этого дня
+        cutDays += (cut.late + cut.early) / (capOf(list) / 60000);
+        cutMin += cut.late + cut.early;
+        var row = el('div', 'pday', '<button type="button"><b>' + date.getDate() + '</b><span>' + ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'][date.getDay()] + '</span></button>');
+        var sorted = list.slice().sort(function (a, b) { return a.ts - b.ts; });
+        var ins = sorted.filter(function (x) { return x.type === 'in'; }), outs = sorted.filter(function (x) { return x.type === 'out'; });
+        // минуты относительно начала графика этого дня: плюс — раньше, минус — опоздал
+        var diff = ins[0] ? Math.round((atTime(key, dayShift(list).s) - new Date(ins[0].ts).setSeconds(0, 0)) / 60000) : 0;
+        var abs = Math.abs(diff), h = Math.floor(abs / 60);
+        var badge = el('div', 'pdiff ' + (diff < 0 ? 'late' : 'early'), diff ? (diff < 0 ? '−' : '+') + (h ? h + (settings.lang === 'uz' ? 's.' : 'ч.') + pad(abs % 60) : abs) : '');
+        badge.setAttribute('data-raw', '');
+        row.insertBefore(badge, row.firstChild);
+        var mid = el('div', 'pinfo', '<span>' + (ins[0] ? fmtTime(ins[0].ts) : '—') + '</span><span>' + (outs.length ? fmtTime(outs[outs.length - 1].ts) : '—') + '</span>' + (work == null ? '<small>не считается</small>' : '') + (cut.early ? '<small data-raw style="white-space:nowrap">' + (settings.lang === 'uz' ? 'erta ' : 'рано ') + Math.floor(cut.early / 60) + ':' + pad(cut.early % 60) + '</small>' : ''));
+        row.appendChild(mid);
+        var pics = el('div', 'thumbs');
+        [[ins[0], 'Приход'], [outs[outs.length - 1], 'Уход']].forEach(function (pair) {
+          var mk = pair[0], fig = el('figure', mk ? '' : 'empty'), box = el('div', 'shot');
+          if (mk && mk.photo) {
+            var u = URL.createObjectURL(mk.photo), t;
+            payUrls.push(u);
+            if (isVideo(mk.photo)) {
+              t = el('video');
+              t.muted = true;
+              t.setAttribute('playsinline', '');
+              t.preload = 'metadata';
+              t.src = u + '#t=0.1';
+            } else {
+              t = el('img');
+              t.src = u;
+              t.alt = 'снимок';
+              t.onclick = function (ev) { ev.stopPropagation(); openViewer(u, mk); };
+            }
+            box.appendChild(t);
+          } else box.textContent = '—';
+          fig.appendChild(box);
+          fig.appendChild(el('figcaption', '', pair[1]));
+          pics.appendChild(fig);
+        });
+        row.appendChild(pics);
+        row.onclick = function () {
+          selected = key;
+          view = new Date(y, m, 1);
+          draw();
+          document.querySelector('[data-screen=home]').click();
+        };
+        box.appendChild(row);
+      })(dayKey(new Date(y, m, d)), new Date(y, m, d));
+    }
+    var dim = new Date(y, m + 1, 0).getDate();
+    var gross = Math.round(salary * days / dim);
+    var lost = Math.round(salary * cutDays / dim);
+    // запись попадает в ту выплату, в чей период входит её дата
+    var mine = fines.filter(function (f) { return !f.deleted && f.date >= dayKey(from) && f.date <= dayKey(to); })
+      .sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    var minus = mine.reduce(function (n, f) { return n + f.sum; }, 0);
+    return { from: from, to: to, pay: pay, days: days, total: total, cutMin: cutMin, gross: gross, lost: lost, minus: minus, sum: gross - lost - minus, fines: mine };
+  }
+  function renderSalary() {
+    var month = payMode === 'month';
+    var box = $('pay-list');
+    box.innerHTML = '';
+    payUrls.forEach(function (u) { URL.revokeObjectURL(u); });
+    payUrls = [];
+    var first = month ? period - period % 2 : period;
+    var parts = [collect(first, box)];
+    if (month) parts.push(collect(first + 1, box));
+    // итог месяца — сумма двух уже округлённых выплат, чтобы цифры сходились
+    function all(k) { return parts.reduce(function (n, x) { return n + x[k]; }, 0); }
+    var from = parts[0].from, days = all('days'), total = all('total'), cutMin = all('cutMin');
+    var gross = all('gross'), lost = all('lost'), minus = all('minus');
+    box.hidden = !box.children.length;
+    $('pay-title').textContent = month ? '' : 'Выплата';
+    $('pay-date').textContent = month
+      ? ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'][from.getMonth()] + ' ' + from.getFullYear()
+      : dm(parts[0].pay) + '.' + parts[0].pay.getFullYear();
+    $('pay-period').textContent = dm(from) + ' – ' + dm(parts[parts.length - 1].to);
+    $('pay-days').textContent = days;
+    $('pay-hours-box').hidden = !month;
+    $('pay-hours').textContent = fmtDur(total);
+    $('pay-avg').textContent = days ? fmtDur(total / days) : '—';
+    $('pay-split').hidden = !month || !salary;
+    if (month) parts.forEach(function (x, i) {
+      $('pay-d' + (i + 1)).textContent = dm(x.pay);
+      $('pay-s' + (i + 1)).textContent = money(x.sum);
+    });
+    $('pay-cur').hidden = !salary;
+    var fl = $('pay-fine-list');
+    fl.innerHTML = '';
+    parts.forEach(function (x) { x.fines.forEach(function (f) { fl.appendChild(fineRow(f, true)); }); });
+    fl.hidden = !fl.children.length;
+    $('pay-gross').textContent = money(gross);
+    $('pay-cut-time').textContent = cutMin ? fmtLate(cutMin * 60000) : '';
+    $('pay-cut').textContent = lost ? '−' + money(lost) : '0';
+    $('pay-fines').textContent = minus ? '−' + money(minus) : '0';
+    $('pay-sum').textContent = salary ? money(gross - lost - minus) : 'Укажите оклад в настройках';
+    $('pay-sum').style.fontSize = salary ? '' : '18px';
+  }
+  $('pay-prev').onclick = function () { period -= payMode === 'month' ? 2 : 1; renderSalary(); };
+  $('pay-next').onclick = function () { period += payMode === 'month' ? 2 : 1; renderSalary(); };
+  document.querySelectorAll('#pay-mode button').forEach(function (b) {
+    b.onclick = function () {
+      payMode = this.getAttribute('data-mode');
+      document.querySelectorAll('#pay-mode button').forEach(function (x) {
+        var on = x.getAttribute('data-mode') === payMode;
+        x.classList.toggle('on', on);
+        x.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      renderSalary();
+    };
+  });
+  $('salary-in').value = salary ? money(salary) : '';
+  $('salary-in').onchange = function () {
+    salary = +this.value.replace(/\D/g, '') || 0;
+    this.value = salary ? money(salary) : '';
+    try { localStorage.setItem('tabel_salary', salary); } catch (e) {}
+    touchSettings();
+    renderSalary();
+  };
+
+  /* ---------- графики ---------- */
+  function fillShift(sel, value) {
+    var list = shifts.slice(), at = -1;
+    list.forEach(function (x, i) { if (at < 0 && shiftText(x) === shiftText(value)) at = i; });
+    if (at < 0) at = list.push(value) - 1;
+    sel.innerHTML = list.map(function (x, i) { return '<option value="' + i + '">' + esc(shiftText(x)) + '</option>'; }).join('');
+    sel.value = at;
+    sel._list = list;
+  }
+  function timeField(v) {
+    return settings.timepick === 'clock' ? '<input class="tm" type="time" value="' + v + '">'
+      : '<button type="button" class="tm">' + v + '</button>';
+  }
+  var timeDone = null;
+  function pickTime(title, value, done) {
+    var p = value.split(':');
+    timeDone = done;
+    $('st-title').textContent = title;
+    $('shtime').hidden = false;
+    setWheel('s-h', +p[0]);
+    setWheel('s-m', +p[1]);
+  }
+  $('st-cancel').onclick = function () { $('shtime').hidden = true; };
+  $('st-save').onclick = function () {
+    if (timeDone(pad(wheelVal('s-h')) + ':' + pad(wheelVal('s-m')))) $('shtime').hidden = true;
+  };
+  function renderShifts() {
+    fillShift($('cur-shift'), cur());
+    var box = $('shift-list');
+    box.innerHTML = '';
+    shifts.forEach(function (x, i) {
+      var row = el('div', 'shrow', '<input class="nm" value="' + esc(x.n) + '">' + timeField(x.s) + timeField(x.e));
+      var f = row.querySelectorAll('.nm, .tm');
+      f[0].onchange = function () { x.n = this.value.trim(); stamp(x); saveShifts(); renderShifts(); draw(); };
+      function setTime(start, end) {
+        if (!start || !end || mins(end) === mins(start)) { toast('Приход и уход не могут совпадать'); renderShifts(); return false; }
+        x.s = start; x.e = end; stamp(x); saveShifts(); renderShifts(); draw();
+        return true;
+      }
+      [1, 2].forEach(function (n) {
+        if (f[n].tagName === 'INPUT') f[n].onchange = function () { setTime(f[1].value, f[2].value); };
+        else f[n].onclick = function () {
+          pickTime(n === 1 ? 'Приход' : 'Уход', n === 1 ? x.s : x.e, function (v) {
+            return setTime(n === 1 ? v : x.s, n === 2 ? v : x.e);
+          });
+        };
+      });
+      if (shifts.length > 1) {
+        var b = el('button', 'link', 'Удалить');
+        b.onclick = function () {
+          var gone = shifts.splice(i, 1)[0];
+          gone.deleted = true;
+          goneShifts.push(stamp(gone));
+          writeJSON('tabel_shifts_deleted', goneShifts);
+          if (curShift === i) touchSettings();
+          if (curShift > i || curShift >= shifts.length) curShift--;
+          saveShifts(); renderShifts(); draw();
+        };
+        row.appendChild(b);
+      }
+      box.appendChild(row);
+    });
+  }
+  $('shift-add').onclick = function () { shifts.push(stamp({ n: '№' + (shifts.length + 1), s: '09:00', e: '18:00' })); saveShifts(); renderShifts(); };
+  $('cur-shift').onchange = function () { curShift = +this.value; saveShifts(); touchSettings(); draw(); };
+  $('day-shift').onchange = function () {
+    var sh = copy(this._list[+this.value]);
+    Promise.all((byDay[selected] || []).filter(function (m) { return m.type !== 'off'; })
+      .map(function (m) { m.sh = sh; return dbPut(m); }))
+      .then(render).then(function () { toast('График дня изменён'); })
+      .catch(function () { toast('Не удалось сохранить'); });
+  };
+  renderShifts();
+
+  /* ---------- узбекский язык ---------- */
+  function startUz() {
+    var D = {"Пользовательское соглашение": "Foydalanuvchi kelishuvi", "Смена:": "Smena:", "Приход и уход не могут совпадать": "Kelish va ketish vaqti bir xil bo‘lmasin", "Если уход раньше прихода, смена считается ночной и относится к дню начала.": "Ketish vaqti kelishdan oldin bo‘lsa, smena tungi hisoblanadi va boshlangan kunga yoziladi.", "Месяц": "Oy", "отработано часов": "ishlangan soatlar", "в среднем за день": "kuniga o‘rtacha", "Опоздания и ранний уход": "Kechikish va erta ketish", "ранний уход": "erta ketish", "не считается": "hisoblanmaydi", "+ Штраф / расход": "+ Jarima / xarajat", "Штраф / расход": "Jarima / xarajat", "Штрафы и расходы": "Jarima va xarajatlar", "Сумма, сум": "Summa, so‘m", "За что": "Nima uchun", "Начислено": "Hisoblandi", "Без комментария": "Izohsiz", "Введите сумму": "Summani kiriting", "Нажмите ещё раз, чтобы удалить": "O‘chirish uchun yana bosing", "Оклад ÷ дни в месяце × отработанные дни. Опоздания, ранний уход, штрафы и расходы вычитаются.": "Oylik ÷ oydagi kunlar × ishlangan kunlar. Kechikish, erta ketish, jarima va xarajatlar ayiriladi.", "Выплата": "To‘lov", "Предыдущая выплата": "Oldingi to‘lov", "Следующая выплата": "Keyingi to‘lov", "сум": "so‘m", "отработано дней": "ishlangan kunlar", "Оклад ÷ дни в месяце × отработанные дни. Штрафы не учитываются.": "Oylik ÷ oydagi kunlar × ishlangan kunlar. Jarimalar hisobga olinmaydi.", "Оклад в месяц, сум": "Oylik maosh, so‘m", "Укажите оклад в настройках": "Sozlamalarda oylikni kiriting", "нет ухода — не считается": "ketish yo‘q — hisoblanmaydi", "нет прихода — не считается": "kelish yo‘q — hisoblanmaydi", "Размер снимков и облако.": "Rasm hajmi va bulut.", "Табель": "Tabel", "Приход": "Kelish", "Уход": "Ketish", "снять на камеру": "kameraga olish", "снять видео": "videoga olish", "Приход из галереи": "Kelish (galereyadan)", "Уход из галереи": "Ketish (galereyadan)", "Приход без снимка": "Kelish (rasmsiz)", "Уход без снимка": "Ketish (rasmsiz)", "одна отметка": "bitta belgi", "приход и уход": "kelish va ketish", "выходной": "dam olish", "+ Приход в этот день": "+ Shu kunga kelish", "+ Уход в этот день": "+ Shu kunga ketish", "Выходной": "Dam olish kuni", "Поставить вручную": "Qo‘lda qo‘yish", "Удалить отметки за день": "Kun belgilarini o‘chirish", "Зарплата": "Oylik", "Раздел в разработке": "Bo‘lim tayyorlanmoqda", "Здесь появятся месячная сводка и список дней с часами и суммой.": "Bu yerda oylik hisobot hamda kunlar, soatlar va summa chiqadi.", "Настройки": "Sozlamalar", "Тема": "Mavzu", "Системная": "Tizim", "Светлая": "Yorug‘", "Тёмная": "Qorong‘i", "«Системная» — как в настройках телефона": "«Tizim» — telefon sozlamalaridagidek", "Режим съёмки": "Suratga olish rejimi", "Фото": "Rasm", "Видео": "Video", "Видео — до 5 секунд, без звука": "Video — 5 soniyagacha, ovozsiz", "Качество видео": "Video sifati", "Низкое": "Past", "Среднее": "O‘rta", "Низкое — меньше места (≈0,3 МБ за ролик), среднее — чётче (≈0,8 МБ)": "Past — kam joy oladi (≈0,3 MB), o‘rta — tiniqroq (≈0,8 MB)", "Выбор времени": "Vaqt tanlash", "Барабаны": "Barabanlar", "Циферблат": "Siferblat", "Как выбирается время в графике работы: два барабана с цифрами или круглый циферблат": "Belgini o‘zgartirishda vaqt qanday tanlanadi: ikkita baraban yoki dumaloq siferblat", "Язык": "Til", "Скоро": "Tez orada", "Ставка, размер снимков и облако.": "Stavka, rasm hajmi va bulut.", "Главная": "Asosiy", "Отмена": "Bekor qilish", "● Записать": "● Yozish", "Сохранить": "Saqlash", "Закрыть": "Yopish", "Удалить": "O‘chirish", "Изменить отметку": "Belgini o‘zgartirish", "Тип": "Turi", "Дата": "Sana", "Время": "Vaqt", "Время (нажмите, откроется циферблат)": "Vaqt (bosing, siferblat ochiladi)", "Удалить отметку": "Belgini o‘chirish", "Прошлый месяц": "Oldingi oy", "Следующий месяц": "Keyingi oy", "Разделы": "Bo‘limlar", "Часы": "Soat", "Минуты": "Daqiqa", "ч": "soat", "м": "daq", "с": "son", "Снимок сохранён в телефон": "Rasm telefonga saqlandi", "Не удалось сохранить": "Saqlab bo‘lmadi", "Сохраняю…": "Saqlanmoqda…", "Проверьте дату и время": "Sana va vaqtni tekshiring", "записан в": "yozildi:", "Не удалось сохранить, попробуйте ещё раз": "Saqlab bo‘lmadi, qayta urinib ko‘ring", "Видео слишком большое (больше 8 МБ)": "Video juda katta (8 MB dan ortiq)", "● Снять": "● Olish", "До 5 секунд": "5 soniyagacha", "Наведите камеру": "Kamerani to‘g‘rilang", "Нет доступа к камере": "Kameraga ruxsat yo‘q", "Камера ещё не готова": "Kamera hali tayyor emas", "Не удалось сделать снимок": "Rasmga olib bo‘lmadi", "Запись видео не поддерживается": "Video yozish qo‘llanmaydi", "Не удалось записать видео": "Video yozib bo‘lmadi", "■ Стоп": "■ To‘xtatish", "Запись…": "Yozilmoqda…", "Укажите дату и время": "Sana va vaqtni kiriting", "Неверная дата или время": "Sana yoki vaqt noto‘g‘ri", "Сохранено": "Saqlandi", "Удалить отметку «": "Belgi o‘chirilsinmi: «", "» в": "», soat", "Январь": "Yanvar", "Февраль": "Fevral", "Март": "Mart", "Апрель": "Aprel", "Май": "May", "Июнь": "Iyun", "Июль": "Iyul", "Август": "Avgust", "Сентябрь": "Sentabr", "Октябрь": "Oktabr", "Ноябрь": "Noyabr", "Декабрь": "Dekabr", "Пн": "Du", "Вт": "Se", "Ср": "Ch", "Чт": "Pa", "Пт": "Ju", "Сб": "Sh", "Вс": "Ya", "снимок": "rasm", "нет снимка": "rasm yo‘q", "авто": "avto", "Изменить": "O‘zgartirish", "Сохранено в телефон": "Telefonga saqlandi", "Опоздание:": "Kechikish:", "Сверх графика не считается:": "Grafikdan ortig‘i hisoblanmaydi:", "⚠ Время проставлено автоматически — зарплата может выйти с погрешностью": "⚠ Vaqt avtomatik qo‘yilgan — oylik xato chiqishi mumkin", "В этот день отметок нет": "Bu kunda belgi yo‘q", "Убрать выходной": "Dam olish kunini olib tashlash", "День отмечен как выходной": "Kun dam olish deb belgilandi", "и уход": "va ketish", "будут поставлены автоматически. Из-за этого зарплата может выйти с погрешностью.": "avtomatik qo‘yiladi. Shu sababli oylik xato chiqishi mumkin.", "Поставить": "Qo‘yish", "Отметки поставлены автоматически": "Belgilar avtomatik qo‘yildi", "Удалить все отметки за": "Barcha belgilar o‘chirilsinmi:", "шт.)? Снимки тоже удалятся.": "ta)? Rasmlar ham o‘chadi.", "Отметки за день удалены": "Kun belgilari o‘chirildi", "Не удалось удалить": "O‘chirib bo‘lmadi", "дней с отметками": "belgili kunlar", "отработано за месяц": "oyda ishlangan", "опозданий": "kechikishlar", "выходных": "dam olish kunlari", "приход": "kelish", "уход": "ketish", "Сегодня выходной": "Bugun dam olish kuni", "Сегодня:": "Bugun:", "Сегодня отметок пока нет": "Bugun hali belgi yo‘q", "Хранилище недоступно. Проверьте разрешения приложения": "Xotira ochilmadi. Ilova ruxsatlarini tekshiring", "График работы": "Ish grafigi", "График этого дня": "Shu kun grafigi", "График": "Grafik", "+ Добавить график": "+ Grafik qo‘shish", "Изменения действуют на новые дни. Прошлые дни сохраняют свой график.": "O‘zgarishlar yangi kunlarga ta’sir qiladi. O‘tgan kunlar o‘z grafigida qoladi.", "График дня изменён": "Kun grafigi o‘zgartirildi", "Уход должен быть позже прихода": "Ketish kelishdan keyin bo‘lishi kerak"};
+    var keys = Object.keys(D).filter(function (k) { return k.length > 3 || k === 'Май'; }).sort(function (a, b) { return b.length - a.length; });
+    function tr(t) {
+      if (!/[А-Яа-яЁё]/.test(t)) return t;
+      var k = t.trim();
+      if (D[k]) return t.replace(k, D[k]);
+      keys.forEach(function (x) { if (t.indexOf(x) >= 0) t = t.split(x).join(D[x]); });
+      return t.replace(/(\d{4})г/g, '$1').replace(/(\d) ?([чмс])(?![а-яё])/g, function (_, n, u) { return n + ' ' + D[u]; });
+    }
+    function walk(n) {
+      if (n.nodeType === 3) {
+        if (n.parentNode && n.parentNode.closest('[data-raw],script,style')) return;
+        var v = tr(n.nodeValue);
+        if (v !== n.nodeValue) n.nodeValue = v;
+      } else if (n.nodeType === 1) {
+        var h = n.getAttribute('placeholder');
+        if (h && tr(h) !== h) n.setAttribute('placeholder', tr(h));
+        var a = n.getAttribute('aria-label');
+        if (a && tr(a) !== a) n.setAttribute('aria-label', tr(a));
+        Array.prototype.forEach.call(n.childNodes, walk);
+      }
+    }
+    document.documentElement.lang = 'uz';
+    walk(document.body);
+    new MutationObserver(function (list) {
+      list.forEach(function (m) {
+        if (m.type === 'characterData') walk(m.target);
+        else Array.prototype.forEach.call(m.addedNodes, walk);
+      });
+    }).observe(document.body, { childList: true, characterData: true, subtree: true });
+  }
+  if (settings.lang === 'uz') startUz();
+
+  /* ---------- пользовательское соглашение ---------- */
+  var TERMS_VER = '1';
+  var TERMS = {"ru": ["Пользовательское соглашение", [["Что делает приложение", "«Табель» помогает вести личный учёт прихода, ухода и примерный расчёт зарплаты. Это не официальный табель работодателя и не бухгалтерский документ."], ["Где хранятся данные", "Отметки, снимки и настройки хранятся только на вашем телефоне. Приложение не отправляет их на сервер."], ["Сохранность", "Если очистить данные браузера, удалить приложение или сменить телефон, записи пропадут. Восстановить их разработчик не сможет."], ["Расчёты", "Часы, опоздания и суммы рассчитываются по введённым вами данным и времени телефона и могут содержать ошибки. Проверяйте их перед тем, как на них ссылаться."], ["Камера и снимки", "Доступ к камере нужен только для снимка при отметке. Вы сами отвечаете за то, что съёмка на вашем рабочем месте разрешена и не нарушает права других людей."], ["Ответственность", "Приложение предоставляется «как есть». Разработчик не отвечает за потерю данных, ошибки расчёта и споры с работодателем в пределах, допускаемых законом."], ["Изменения", "Если соглашение изменится, например появится облачное хранение, приложение попросит принять его заново."]], "Я прочитал(а) и принимаю соглашение", "Продолжить", "Закрыть"], "uz": ["Foydalanuvchi kelishuvi", [["Ilova nima qiladi", "«Tabel» ishga kelish, ketish va oylikning taxminiy hisobini shaxsan yuritishga yordam beradi. Bu ish beruvchining rasmiy tabeli ham, buxgalteriya hujjati ham emas."], ["Ma’lumotlar qayerda saqlanadi", "Belgilar, suratlar va sozlamalar faqat telefoningizda saqlanadi. Ilova ularni serverga yubormaydi."], ["Saqlanishi", "Brauzer ma’lumotlari tozalansa, ilova o‘chirilsa yoki telefon almashtirilsa, yozuvlar yo‘qoladi. Dasturchi ularni tiklay olmaydi."], ["Hisob-kitoblar", "Soatlar, kechikishlar va summalar siz kiritgan ma’lumotlar hamda telefon vaqti asosida hisoblanadi va xato bo‘lishi mumkin. Ularga tayanishdan oldin tekshiring."], ["Kamera va suratlar", "Kameraga ruxsat faqat belgi qo‘yishda surat olish uchun kerak. Ish joyingizda suratga olish ruxsat etilganiga va boshqalarning huquqlari buzilmasligiga o‘zingiz javobgarsiz."], ["Javobgarlik", "Ilova «boricha» taqdim etiladi. Qonun yo‘l qo‘ygan doirada dasturchi ma’lumot yo‘qolishi, hisob xatolari va ish beruvchi bilan nizolar uchun javob bermaydi."], ["O‘zgarishlar", "Kelishuv o‘zgarsa, masalan bulutli saqlash qo‘shilsa, ilova uni qaytadan qabul qilishni so‘raydi."]], "Kelishuvni o‘qidim va qabul qilaman", "Davom etish", "Yopish"]};
+  function showTerms(first) {
+    var t = TERMS[settings.lang];
+    $('t-title').textContent = t[0];
+    $('t-body').innerHTML = t[1].map(function (x) { return '<h4>' + x[0] + '</h4><p>' + x[1] + '</p>'; }).join('');
+    $('t-check').querySelector('span').textContent = t[2];
+    $('t-check').style.display = first ? '' : 'none';
+    $('t-ok').checked = false;
+    $('t-go').textContent = first ? t[3] : t[4];
+    $('t-go').disabled = first;
+    $('t-ok').onchange = function () { $('t-go').disabled = !this.checked; };
+    $('t-go').onclick = function () { if (first) lsSet('terms', TERMS_VER); $('terms').hidden = true; };
+    $('terms').hidden = false;
+  }
+  $('terms-open').onclick = function () { showTerms(false); };
+  if (lsGet('terms') !== TERMS_VER) showTerms(true);
+
+  /* ---------- отрисовка ---------- */
+  function renderCalendar() {
+    var MONTHS = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+    var y = view.getFullYear(), mo = view.getMonth();
+    $('cal-title').textContent = MONTHS[mo] + ' ' + y + 'г';
+    var grid = $('cal-grid');
+    grid.innerHTML = '';
+    ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].forEach(function (n) { grid.appendChild(el('div', 'wd', n)); });
+    var offset = (new Date(y, mo, 1).getDay() + 6) % 7;
+    for (var i = 0; i < offset; i++) grid.appendChild(el('div', 'cell blank'));
+    var total = new Date(y, mo + 1, 0).getDate();
+    var todayKey = dayKey(new Date());
+    for (var d = 1; d <= total; d++) grid.appendChild(makeCell(y + '-' + pad(mo + 1) + '-' + pad(d), d, todayKey));
+  }
+  function makeCell(key, d, todayKey) {
+    var list = byDay[key] || [];
+    var hasIn = list.some(function (m) { return m.type === 'in'; });
+    var hasOut = list.some(function (m) { return m.type === 'out'; });
+    var st = isOff(list) ? ' off' : (hasIn && hasOut ? ' both' : (hasIn || hasOut ? ' one' : ''));
+    var cls = 'cell' + st + (key === todayKey ? ' today' : '') + (key === selected ? ' sel' : '');
+    var b = el('button', cls, '<span>' + d + '</span>');
+    b.onclick = function () { selected = key; draw(); };
+    return b;
+  }
+
+  function markCard(m) {
+    var c = el('div', 'mark');
+    c.appendChild(el('div', 'mhead', '<b class="' + m.type + '">' + label(m.type) + '</b><span class="time">' + fmtTime(m.ts) + '</span>'));
+    if (m.photo) {
+      var u = URL.createObjectURL(m.photo);
+      urls.push(u);
+      if (isVideo(m.photo)) {
+        var vid = el('video', 'photo');
+        vid.src = u + '#t=0.1';
+        vid.controls = true;
+        vid.muted = true;
+        vid.setAttribute('playsinline', '');
+        vid.preload = 'metadata';
+        c.appendChild(vid);
+      } else {
+        var img = el('img', 'photo');
+        img.src = u;
+        img.alt = 'снимок';
+        img.onclick = function () { openViewer(u, m); };
+        c.appendChild(img);
+      }
+    } else {
+      c.appendChild(el('div', 'photo noimg', 'нет снимка' + (m.auto ? ' · <span class="autotag">авто</span>' : '')));
+    }
+    var act = el('div', 'mact');
+    var x = el('button', 'del', 'Удалить');
+    x.onclick = function () {
+      ask('Удалить отметку «' + label(m.type) + '» в ' + fmtTime(m.ts) + '?')
+        .then(function (ok) { if (ok) dbDel(m.id).then(render); });
+    };
+    if (m.photo) {
+      var sv = el('button', 'acc wide', 'Сохранить');
+      sv.onclick = function () { toast(saveToPhone(m) ? 'Сохранено в телефон' : 'Не удалось сохранить'); };
+      act.appendChild(sv);
+    }
+    x.className = 'del wide';
+    act.appendChild(x);
+    c.appendChild(act);
+    return c;
+  }
+
+  function renderDay() {
+    var list = byDay[selected] || [];
+    var w = dayWork(list);
+    $('day-head').innerHTML = '<span>' + fmtDay(fromKey(selected)) + '</span>' +
+      (w ? '<span class="badge">' + fmtDur(w) + '</span>' : '');
+    var info = [], cap = capOf(list), ds = dayShift(list);
+    var worked = list.some(function (m) { return m.type !== 'off'; });
+    $('day-shift-row').hidden = !worked;
+    if (worked) fillShift($('day-shift'), ds);
+    var late = dayLate(list, selected);
+    if (late) info.push('<span class="late">Опоздание: ' + fmtLate(late) + '</span>');
+    var raw = dayRaw(list);
+    if (raw && raw > cap) info.push('<span>Сверх графика не считается: +' + fmtDur(raw - cap) + '</span>');
+    if (list.some(function (m) { return m.auto; })) info.push('<span class="warn">⚠ Время проставлено автоматически — зарплата может выйти с погрешностью</span>');
+    $('day-info').innerHTML = info.join('');
+    $('day-info').hidden = !info.length;
+    $('off-row').hidden = list.length > 0;
+    var box = $('day-marks');
+    box.innerHTML = '';
+    if (!list.length) box.appendChild(el('div', 'empty', 'В этот день отметок нет'));
+    list.forEach(function (m) { box.appendChild(m.type === 'off' ? offCard(m) : markCard(m)); });
+    $('day-del').hidden = !list.length;
+  }
+  function offCard(m) {
+    var c = el('div', 'mark offcard', '<div class="mhead" style="justify-content:center"><b>Выходной</b></div>');
+    var b = el('button', 'link', 'Убрать выходной');
+    b.onclick = function () { dbDel(m.id).then(render); };
+    c.appendChild(b);
+    return c;
+  }
+  $('day-off').onclick = function () {
+    var key = selected, p = fromKey(key);
+    var rec = { type: 'off', ts: new Date(p.getFullYear(), p.getMonth(), p.getDate(), 12, 0, 0).getTime(), date: key, photo: null };
+    dbAdd(rec).then(function (id) {
+      rec.id = id;
+      rebuild(allCache.concat([rec]));
+      draw();
+      toast('День отмечен как выходной');
+    }).catch(function () { toast('Не удалось сохранить'); });
+  };
+  $('day-del').onclick = function () {
+    var list = byDay[selected] || [];
+    if (!list.length) return;
+    ask('Удалить все отметки за ' + fmtDay(fromKey(selected)) + ' (' + list.length + ' шт.)? Снимки тоже удалятся.')
+      .then(function (ok) {
+        if (!ok) return;
+        Promise.all(list.map(function (m) { return dbDel(m.id); }))
+          .then(render)
+          .then(function () { toast('Отметки за день удалены'); })
+          .catch(function () { toast('Не удалось удалить'); });
+      });
+  };
+
+  function renderStats() {
+    var prefix = view.getFullYear() + '-' + pad(view.getMonth() + 1) + '-';
+    var days = 0, total = 0, lates = 0, offs = 0;
+    Object.keys(byDay).forEach(function (k) {
+      if (k.indexOf(prefix) !== 0) return;
+      var l = byDay[k];
+      if (isOff(l)) offs++;
+      if (l.some(function (m) { return m.type !== 'off'; })) days++;
+      total += dayWork(l) || 0;
+      if (dayLate(l, k)) lates++;
+    });
+    $('stats').innerHTML =
+      '<div class="stat"><b>' + days + '</b><span>дней с отметками</span></div>' +
+      '<div class="stat"><b>' + fmtDur(total) + '</b><span>отработано за месяц</span></div>' +
+      '<div class="stat"><b>' + lates + '</b><span>опозданий</span></div>' +
+      '<div class="stat"><b>' + offs + '</b><span>выходных</span></div>';
+  }
+
+  function renderToday() {
+    var n = new Date();
+    $('today-label').textContent = fmtDay(n);
+    fillShift($('cur-shift'), cur());
+    // после полуночи показываем незакрытую или только что закрытую ночную смену
+    var key = dayKey(n), y = prevKey(n), before = byDay[y] || [];
+    if (!byDay[key] && before.some(function (m) { return m.type !== 'off'; }) && shiftDate(n, dayShift(before)) === y) key = y;
+    var list = byDay[key] || [];
+    var ins = list.filter(function (m) { return m.type === 'in'; });
+    var outs = list.filter(function (m) { return m.type === 'out'; });
+    var parts = [];
+    if (ins.length) parts.push('приход ' + fmtTime(ins[0].ts));
+    if (outs.length) parts.push('уход ' + fmtTime(outs[outs.length - 1].ts));
+    $('today-line').textContent = isOff(list) ? 'Сегодня выходной' :
+      (parts.length ? (key === dayKey(n) ? 'Сегодня: ' : 'Смена: ') + parts.join(' · ') : 'Сегодня отметок пока нет');
+  }
+
+  function draw() {
+    renderFines();
+    renderToday();
+    renderStats();
+    renderCalendar();
+    renderDay();
+    renderSalary();
+  }
+
+  function rebuild(all) {
+    urls.forEach(function (u) { URL.revokeObjectURL(u); });
+    urls = [];
+    all = all.filter(function (m) { return !m.deleted; });
+    allCache = all;
+    byDay = {};
+    all.forEach(function (m) { (byDay[m.date] = byDay[m.date] || []).push(m); });
+    Object.keys(byDay).forEach(function (k) { byDay[k].sort(function (a, b) { return a.ts - b.ts; }); });
+  }
+  function render() {
+    return dbAll().then(function (all) {
+      rebuild(all);
+      draw();
+    }).catch(function () {
+      toast('Хранилище недоступно. Проверьте разрешения приложения');
+    });
+  }
+
+  /* ---------- навигация по месяцам ---------- */
+  $('prev').onclick = function () { view = new Date(view.getFullYear(), view.getMonth() - 1, 1); draw(); };
+  $('next').onclick = function () { view = new Date(view.getFullYear(), view.getMonth() + 1, 1); draw(); };
+  $('cal-title').onclick = function () {
+    var n = new Date();
+    view = new Date(n.getFullYear(), n.getMonth(), 1);
+    selected = dayKey(n);
+    draw();
+  };
+
+  /* ---------- вкладки и кнопка «Назад» ---------- */
+  // История: [#home] или [#home, #salary|#settings]. Назад с вкладки → «Главная»,
+  // назад с «Главной» → выход из приложения.
+  var SCREENS = ['home', 'salary', 'settings'];
+  var current = 'home';
+  var scrollPos = { home: 0, salary: 0, settings: 0 };
+  var tabs = document.querySelectorAll('.tab');
+
+  try { history.scrollRestoration = 'manual'; } catch (e) {}
+
+  function screenFromHash() {
+    var h = (location.hash || '').replace('#', '');
+    return SCREENS.indexOf(h) >= 0 ? h : 'home';
+  }
+  function setHash(name, push) {
+    try {
+      history[push ? 'pushState' : 'replaceState']({ s: name }, '', '#' + name);
+    } catch (e) {
+      if (push) location.hash = name; else location.replace('#' + name);
+    }
+  }
+  function show(name) {
+    scrollPos[current] = window.pageYOffset || 0;
+    SCREENS.forEach(function (s) { $('scr-' + s).hidden = (s !== name); });
+    for (var i = 0; i < tabs.length; i++) {
+      var on = tabs[i].getAttribute('data-screen') === name;
+      tabs[i].classList.toggle('active', on);
+      if (on) tabs[i].setAttribute('aria-current', 'page');
+      else tabs[i].removeAttribute('aria-current');
+    }
+    current = name;
+    window.scrollTo(0, scrollPos[name] || 0);
+  }
+  function go(name) {
+    if (name === current) return;
+    if (name === 'home') {
+      history.back();                       // снимаем добавленную запись → popstate покажет «Главную»
+      setTimeout(function () { if (current !== 'home') show('home'); }, 300);
+    } else if (current === 'home') {
+      setHash(name, true);
+      show(name);
+    } else {
+      setHash(name, false);                 // между «Зарплатой» и «Настройками» без новой записи
+      show(name);
+    }
+  }
+  for (var i = 0; i < tabs.length; i++) {
+    tabs[i].onclick = function () { go(this.getAttribute('data-screen')); };
+  }
+  window.addEventListener('popstate', function () { show(screenFromHash()); });
+
+  var startScreen = screenFromHash();
+  setHash('home', false);
+  if (startScreen !== 'home') { setHash(startScreen, true); show(startScreen); }
+
+  // старые данные получают uuid один раз
+  function migrate() {
+    var changed = false;
+    fines.forEach(function (f) { if (!f.uuid) { stamp(f); changed = true; } });
+    if (changed) writeJSON('tabel_fines', fines);
+    // нетронутый график по умолчанию не отправляется, чтобы не появился дубль на новом устройстве
+    var own = !!readJSON('tabel_shifts', null);
+    if (shifts.some(function (x) { return !x.uuid; })) {
+      shifts.forEach(function (x) { if (x.uuid) return; if (own) stamp(x); else { x.uuid = uuid(); x.rev = 0; } });
+      saveShifts();
+    }
+    var used = ['salary', 'shift', 'theme', 'lang', 'timepick'].some(function (k) { var v = lsGet(k); return v !== null && !(k === 'shift' && v === '0'); });
+    if (!setMeta && used) touchSettings();
+    return patch(function (r) {
+      if (r.uuid) return false;
+      stamp(r);
+      if (r.photo) r.photo_pending = true;
+      return true;
+    });
+  }
+
+  // очередь: всё, что ещё не подтверждено сервером (сам сервер пока не подключён)
+  function item(table, r, data) { return { table: table, uuid: r.uuid, op_id: r.op, base_rev: r.rev, deleted: !!r.deleted, data: data }; }
+  function pendingQueue() {
+    return dbAll().then(function (all) {
+      var q = [];
+      all.forEach(function (m) {
+        if (m.op) q.push(item('marks', m, { type: m.type, ts: m.ts, date: m.date, sh: m.sh || null, auto: !!m.auto }));
+      });
+      fines.forEach(function (f) { if (f.op) q.push(item('fines', f, { date: f.date, sum: f.sum, note: f.note })); });
+      shifts.concat(goneShifts).forEach(function (x) { if (x.op) q.push(item('shifts', x, copy(x))); });
+      if (setMeta && setMeta.op) {
+        var data = { salary: salary, shift: (shifts[curShift] || shifts[0]).uuid };
+        Object.keys(DEFAULTS).forEach(function (k) { data[k] = settings[k]; });
+        q.push(item('settings', setMeta, data));
+      }
+      return { changes: q, photos: all.filter(function (m) { return m.photo_pending && !isVideo(m.photo); }).map(function (m) { return { uuid: m.uuid, blob: m.photo }; }) };
+    });
+  }
+  // подтверждение сервера; если запись успели изменить ещё раз, она остаётся в очереди
+  function confirmRec(r, id, op, rev) {
+    if (r.uuid !== id) return false;
+    r.rev = rev;
+    if (r.op === op) delete r.op;
+    return true;
+  }
+  function ack(table, id, op, rev) {
+    if (table === 'marks') return patch(function (r) { return confirmRec(r, id, op, rev); });
+    var list = table === 'fines' ? fines : table === 'shifts' ? shifts.concat(goneShifts) : [setMeta || {}];
+    list.forEach(function (r) { confirmRec(r, id, op, rev); });
+    writeJSON('tabel_fines', fines); saveShifts(); writeJSON('tabel_shifts_deleted', goneShifts); writeJSON('tabel_settings_meta', setMeta);
+    return Promise.resolve();
+  }
+  function ackPhoto(id) { return patch(function (r) { if (r.uuid !== id) return false; delete r.photo_pending; return true; }); }
+  window.tabelSync = { pending: pendingQueue, ack: ack, ackPhoto: ackPhoto };
+
+  migrate().catch(function () {}).then(render);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) draw(); });
+})();
+</script>
+</body>
+</html>
